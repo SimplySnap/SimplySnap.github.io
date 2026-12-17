@@ -47,43 +47,11 @@ email: titus000 'at' stanford.edu
 
 <!-- # Bio -->
 
-I am a current MS candidate in Computational & Mathematical Engineering at Stanford. I also hold a BS in mathematics also from Stanford.
-My interests bridge optimization (reinforcement learning, distributed learning, stochastic and non-convex optimization, control) and earth systems science (climate science, theoretical ecology). I have startup and research experience across physics simulation, gpu-native optimization, mathematical finance and machine learning.
+I am a current MS candidate in Computational & Mathematical Engineering at Stanford and a member of the Tuljapurkar population demography lab at Stanford. I also hold a BS in mathematics also from Stanford.
+My interests bridge optimization (reinforcement learning, distributed learning, stochastic control) and earth systems science (mathematical ecology and computational earth systems science). I have startup and research experience across aerospace software engineering, gpu-native optimization, mathematical finance, physics modelling and machine learning.
 
 
 Please contact me if you are interested in computational earth sciences and optimization/ML! I am exploring opportunities in these areas and would love to be involved in any such work.
 
 <!--Some of my coursework includes: machine learning, ecological dynamics, parallel computing, reinforcement learning, graph theory, quantum computing, algorithm analysis and data structures, computer systems. -->
 For a full(er) list of my coursework, please go to the CV page.
-
-<!--
-Some of my recent publications include:
-
-- Learned compression of encoding distributions (ICIP 2024) \[Submitted\]
-- Scalable human-machine point cloud compression (PCS 2024) \[Accepted\]
-- Learned compression for images and point clouds (Master's thesis) [[PDF](assets/pdf/2023-learned-compression-for-images-and-point-clouds-masc-thesis.pdf)] [[Slides](assets/pdf/2023-learned-compression-for-images-and-point-clouds-masc-thesis-defense-slides.pdf)]
-- Learned point cloud compression for classification (MMSP 2023) [[Paper](https://arxiv.org/abs/2308.05959)] [[Slides](https://raw.githubusercontent.com/multimedialabsfu/learned-point-cloud-compression-for-classification/assets/main/assets/slides.pdf)] [[Code](https://github.com/multimedialabsfu/learned-point-cloud-compression-for-classification)]
-- Latent space motion analysis for collaborative intelligence (ICASSP 2021) [[Paper](https://arxiv.org/abs/2102.04018)] [[Talk](https://www.youtube.com/watch?v=_no6R1sNpHo)]
-- Mobile-cloud inference for collaborative intelligence (Bachelor's honors thesis) [[PDF](assets/pdf/2020-mobile-cloud-inference-for-collaborative-intelligence-basc-thesis.pdf)] [[Slides](assets/pdf/2020-mobile-cloud-inference-for-collaborative-intelligence-basc-thesis-defence-slides.pdf)]
-- ColliFlow: a library for executing collaborative intelligence graphs (NeurIPS 2020 demo) [[Talk](https://www.youtube.com/watch?v=ApvKOTlmflo)]
-- Shared mobile-cloud inference for collaborative intelligence (NeurIPS 2019 demo) [[Talk](https://www.youtube.com/watch?v=sHySFCUzh6s)] [[Code](https://github.com/YodaEmbedding/collaborative-intelligence)]
--->
-
-<!--
-Some fun projects I've worked on:
-
-- [Building a mini autograd engine (Python) [Slides]](assets/pdf/2024-building-a-mini-autograd-autodiff-engine-slides.pdf)
-- [CompressAI Trainer (Python)](https://github.com/InterDigitalInc/CompressAI-Trainer)
-- [Particle filter likelihood kernel on FPGA and GPU (C++, HLS, CUDA) [Slides]](assets/pdf/2021-particle-filter-likelihood-kernel-fpga-hls-slides.pdf)
-- [Chess engine (Rust)](https://github.com/YodaEmbedding/rs-chess)
-- [Frece: frecency indexed database (Rust)](https://github.com/YodaEmbedding/frece)
-- [Dotfiles](https://github.com/YodaEmbedding/dotfiles)
-- [Easy slurm (Python)](https://github.com/YodaEmbedding/easy-slurm)
-- [Scrobblez: customizable last.fm scrobbler (Python)](https://github.com/YodaEmbedding/scrobblez)
-- [Improving the tactical awareness of deep neural network chess engines (Python) [Report]](assets/pdf/2021-ensc-413-improving-the-tactical-awareness-of-deep-neural-network-chess-engines.pdf)
-- [Chess "play all moves" challenge webapp (JavaScript)](https://github.com/YodaEmbedding/chess-speedrun)
-- [Fruit tetris game (C++, OpenGL)](https://www.youtube.com/watch?v=pfS8h6n60_M)
-<!-- - [ARM assembly racing game](https://github.com/YodaEmbedding/ARMRacingGame) -->
-<!-- - [Raytracer]() -->
-<!-- flow-rate-app -->
-<!-- colliflow: https://www.youtube.com/watch?v=ApvKOTlmflo -->

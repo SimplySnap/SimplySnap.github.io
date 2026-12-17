@@ -29,12 +29,12 @@ This project culminated in the release of an open source python package: simply 
 Finally, I developed a fully novel parallel algorithm to find a better starting point for general convex optimization problems. This is called 'fishnet casting' and is inspired by genetic algorithm literature: crossover, mutation and selection. This has yielded mixed results, though seems to scale better with size of problems. After a month of fine tuning, I have put this idea on pause, simply because fishnet was based on an assumption that the Primal Dual Hybrid Gradient algorithm is very start-point sensitive in runtime, which, through testing, I have validated it is not.
 Though this enhancement (a more basic form), is found in the master branch & python package, a more robust implementation is found <a href="https://github.com/SimplySnap/torchPDLP/branches/fishnet-casting">here</a>.
 
-
+<!-->
 <p></p>
 <h2> Wildfire Prediction: supervised and unsupervised learning for wildfire insights from satellite data</h4>
 <h4>February-April 2025</h4>
 I worked in a team of three cleaning and analysing NASA satellite datasets using supervised methods (NNs, Random Forests) and unsupervised methods (DBSCAN). The goal was to better understand what environmental variables make wildfires more likely, and to better recognize when satellite 'fire pixels' actually correspond to wildfires.
-
+-->
 <p></p>
 <!-- 
 <h2>Strange Attractor Art: graphing unique & beautiful strange attractors</h2>
