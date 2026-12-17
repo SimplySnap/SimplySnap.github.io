@@ -4,9 +4,13 @@
 
 <h2>Work</h2>
 
+**Software Engineering Intern, Project-S Space** - June-September 2026
+- Writing & optimizing CUDA kernels for orbit propagation
+- Profiling mathematical algorithms for ~120% speedup
+- Mathematical & algorithmic research for debris detection methods
+
 **Mathematical Engineering Intern, Internet Capital Market Exchange** — February-June 2026
-- Low-latency market making in Rust
-- Researched high variance, high volatility, low flow market making strategies
+- Low-latency market making strategies research
 
 **Research Intern, AMD/IPAM (Institute for Pure and Applied Math)** — June-August 2025
 - Implemented linear programming algorithms on ROCm GPU clusters in team of four
@@ -32,7 +36,9 @@ Working on: C++, ROCm/CUDA
 
 <h2>Classes</h2>
 A semi-complete list of relevant coursework in reverse-chronological order:
-
+- Statistical Physics
+- Applied PDEs
+- AI for biodiversity
 - Parallel Computing using CUDA, OPENMP and MPI
 - Statistical Mechanics of Learning Theory
 - Complex Analysis
