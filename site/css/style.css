@@ -5,9 +5,24 @@
   --muted: #7a6470;
   --accent: #c2185b;
   --line: #e3c9ce;
+  --shadow: rgb(59 42 51 / 0.08);
   --nav-h: 52px;
   --gutter: max(16px, 4vw);
 }
+
+/*dark mode, switched by js/theme.js; --bg matches what the canvas filter below turns the light background into*/
+:root[data-theme="dark"] {
+  --bg: #221113;
+  --ink: #f0dfe3;
+  --muted: #b59ca7;
+  --accent: #ff8fc0;
+  --line: #4a2f37;
+  --shadow: rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+/*the animations draw in light colours; inverting them (and turning the hue back) gives a matching dark version*/
+[data-theme="dark"] canvas { filter: invert(1) hue-rotate(180deg); }
 
 /*===== base =====*/
 * { box-sizing: border-box; }
@@ -34,10 +49,10 @@ body {
 a { color: var(--accent); }
 h1, h2 { line-height: 1.2; margin: 0 0 0.4em; }
 
-/*===== menu bar =====*/
+/*===== menu bar: sticky, so it waits under the hero and then holds at the top =====*/
 .nav {
-  position: fixed;
-  inset: 0 0 auto 0;
+  position: sticky;
+  top: 0;
   height: var(--nav-h);
   z-index: 10;
   display: flex;
@@ -46,19 +61,31 @@ h1, h2 { line-height: 1.2; margin: 0 0 0.4em; }
   gap: 1rem;
   padding: 0 var(--gutter);
   background: var(--bg);
+  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
 
 .nav a { color: var(--ink); text-decoration: none; }
 .nav a:hover { color: var(--accent); }
 .nav-name { font-weight: 600; white-space: nowrap; }
-.nav-links { display: flex; gap: clamp(1rem, 3vw, 2rem); }
+.nav-links { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2rem); }
+
+.theme-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  line-height: 0;
+  cursor: pointer;
+}
+
+.theme-toggle:hover { color: var(--accent); }
 
 /*===== hero =====*/
 .hero {
   position: relative;
-  height: 100vh;
-  height: 100svh;
+  height: calc(100vh - var(--nav-h));
+  height: calc(100svh - var(--nav-h)); /*leaves room for the menu bar on the first screen*/
 }
 
 .hero canvas {
@@ -121,8 +148,13 @@ h1, h2 { line-height: 1.2; margin: 0 0 0.4em; }
   padding: 2rem var(--gutter);
   background: var(--bg); /*opaque, so the next card covers this one*/
   border-top: 1px solid var(--line);
-  box-shadow: 0 -8px 24px rgb(59 42 51 / 0.08);
+  box-shadow: 0 -8px 24px var(--shadow);
 }
+
+/*every second card flips: text on the left, canvas on the right*/
+.project:nth-of-type(even) { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+.project:nth-of-type(even) canvas { order: 2; }
+.project:nth-of-type(even) .project-text { text-align: left; }
 
 .project canvas {
   display: block;
@@ -168,7 +200,7 @@ h1, h2 { line-height: 1.2; margin: 0 0 0.4em; }
 .cv {
   max-width: 800px;
   margin: 0 auto;
-  padding: calc(var(--nav-h) + 2rem) var(--gutter) 2rem;
+  padding: 2rem var(--gutter);
 }
 
 .cv h2 { margin-top: 1.6em; }
@@ -194,6 +226,9 @@ h1, h2 { line-height: 1.2; margin: 0 0 0.4em; }
     gap: 1.25rem;
     align-content: center;
   }
+
+  .project:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); }
+  .project:nth-of-type(even) canvas { order: 0; }
 
   .project canvas { max-height: 38svh; }
 

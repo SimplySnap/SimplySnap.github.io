@@ -130,6 +130,6 @@ test('breaking inputs: odd dt values and draw with a stub canvas', () => {
   const { ctx, calls } = fakeCtx();
   draw(ctx, st);
   assert.deepEqual(calls.map(([k, a]) => [k, k === 'drawImage' ? a.slice(1) : a]),
-    [['fillRect', [0, 0, 40, 30]], ['drawImage', [0, 0, 40, 30]]]);
+    [['fillRect', [0, 0, 40, 30]], ['drawImage', [0, 0, 40, 32]]], 'whole 4 px cells, last row cut off');
   assert.ok(st.layer.img.data.some((v, i) => i % 4 === 3 && v > 0));
 });

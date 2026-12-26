@@ -1,9 +1,11 @@
 //tests for the hero ant simulation in site/js/hero/antsim.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { P, createSim, setTarget, stepSource, stepAnts, scatter, tick, rescale } from '../site/js/hero/antsim.js';
+import { P, createSim, setTarget, stepSource, stepAnts, scatter, tick, rescale, placeFood, pickGoal, nearest, live }
+  from '../site/js/hero/antsim.js';
 
 const CHI2_63_99 = 92.01; //chi-square 99% critical value, 63 degrees of freedom
+const CURSOR_ONLY = { FOOD_MIN: 0, FOOD_MAX: 0 }; //no fixed food: the cursor food is the only one
 
 function chi2(sim) {
   /**
@@ -87,28 +89,101 @@ test('start is uniform noise with an empty field and no scent', () => {
   assert.ok(chi2(s) < CHI2_63_99, `chi2=${chi2(s)}`);
   assert.ok(s.T.every((v) => v === 0));
   assert.equal(s.gain, 0);
-  assert.equal(s.sx, s.tx);
+  assert.equal(s.cursor, false);
+  assert.ok(s.goal.every((g) => g === -1));
+});
+
+test('3 to 5 fixed foods land inside the field, spread apart, the same for the same seed', () => {
+  const counts = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = createSim({ gw: 180, gh: 110, n: 0, seed });
+    const k = s.fx.length - 1;
+    counts.add(k);
+    assert.ok(k >= P.FOOD_MIN && k <= P.FOOD_MAX, `count ${k}`);
+    for (let j = 1; j <= k; j++) {
+      assert.ok(s.fx[j] >= 0.1 * 180 && s.fx[j] <= 0.9 * 180 && s.fy[j] >= 0.1 * 110 && s.fy[j] <= 0.9 * 110);
+      for (let i = 1; i < j; i++) assert.ok(Math.hypot(s.fx[i] - s.fx[j], s.fy[i] - s.fy[j]) >= 0.2 * 110 - 1e-9);
+    }
+  }
+  assert.deepEqual([...counts].sort(), [3, 4, 5]);
+  assert.deepEqual(createSim({ gw: 90, gh: 60, n: 0, seed: 3 }).fx, createSim({ gw: 90, gh: 60, n: 0, seed: 3 }).fx);
+  const crowd = createSim({ gw: 5, gh: 5, n: 0, params: { FOOD_MIN: 30, FOOD_MAX: 30 } });
+  assert.equal(crowd.fx.length, 31, 'no room to spread: foods still placed, just closer');
+  placeFood(crowd);
+  assert.equal(crowd.fx.length, 61);
+});
+
+test('nearest, live and pickGoal: the cursor food only counts once placed', () => {
+  const s = createSim({ gw: 100, gh: 100, n: 0, params: CURSOR_ONLY });
+  assert.equal(nearest(s, 50, 50), -1);
+  assert.equal(live(s, 0), false);
+  assert.equal(live(s, 1), false);
+  setTarget(s, 10, 10);
+  assert.equal(live(s, 0), true);
+  assert.equal(nearest(s, 90, 90), 0);
+  assert.equal(pickGoal(s, 0), 0, 'the only food: go back to it');
+  s.fx.push(20, 90);
+  s.fy.push(10, 90);
+  const hits = [0, 0, 0];
+  for (let i = 0; i < 3000; i++) hits[pickGoal(s, 0)]++;
+  assert.equal(hits[0], 0, 'never the food just eaten at');
+  assert.ok(hits[1] > 20 * hits[2], `near ${hits[1]} vs far ${hits[2]}`);
+  assert.equal(nearest(s, 85, 85), 2);
+});
+
+test('ants shuttle between the foods and build trails along the links', () => {
+  const s = createSim({ gw: 120, gh: 80, n: 800, seed: 4, params: { FOOD_MIN: 3, FOOD_MAX: 3, IDLE: Infinity } });
+  const visits = new Set();
+  for (let t = 0; t < 1200; t++) {
+    tick(s);
+    for (let i = 0; i < s.n; i++) if (s.goal[i] >= 0) visits.add(s.goal[i]);
+  }
+  assert.deepEqual([...visits].sort(), [1, 2, 3], 'every food gets visited');
+  for (let j = 1; j <= 3; j++) {
+    let c = 0;
+    for (let i = 0; i < s.n; i++) if (Math.hypot(s.x[i] - s.fx[j], s.y[i] - s.fy[j]) < P.FOOD_R + 2) c++;
+    assert.ok(c / s.n <= 0.6, `food ${j} holds ${c} ants: a crowd, not a dot`);
+  }
+  let link = 0;
+  let pairs = 0;
+  for (let a = 1; a <= 3; a++) {
+    for (let b = a + 1; b <= 3; b++, pairs++) {
+      let sum = 0;
+      for (let k = 1; k < 20; k++) {
+        const x = s.fx[a] + ((s.fx[b] - s.fx[a]) * k) / 20;
+        const y = s.fy[a] + ((s.fy[b] - s.fy[a]) * k) / 20;
+        let m = 0;
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dx = -4; dx <= 4; dx++) m = Math.max(m, s.T[Math.min(79, Math.max(0, (y + dy) | 0)) * 120 + Math.min(119, Math.max(0, (x + dx) | 0))]);
+        }
+        sum += m / 19;
+      }
+      link = Math.max(link, sum);
+    }
+  }
+  const mean = s.T.reduce((a, v) => a + v, 0) / s.T.length;
+  assert.ok(pairs === 3 && link > 10 * mean, `best link trail ${link} vs field mean ${mean}`);
 });
 
 test('trails form out of noise without any scent', () => {
   const s = createSim({ gw: 120, gh: 80, n: 1500, seed: 1, params: { RAMP: Infinity } });
   run(s, 300);
   assert.equal(s.gain, 0);
-  assert.ok(chi2(s) > 10 * CHI2_63_99, `chi2=${chi2(s)}`);
+  assert.ok(chi2(s) > 5 * CHI2_63_99, `chi2=${chi2(s)}`);
 });
 
-test('scent pulls ants towards the target, but they do not collapse to a dot', () => {
+test('scent pulls ants towards the cursor food', () => {
   function make(KS) {
     /**
      * Builds the test sim with a given scent strength.
      *
      * @param {number} KS Scent strength (0 turns the scent off).
-     * @returns {object} A 120x80 sim of 1000 ants aimed at (90, 40), with no anteater.
+     * @returns {object} A 120x80 sim of 1000 ants and only the cursor food, at (90, 40), with no anteater.
      *
      * Structure:
      * Creates the sim with fixed seed and sets the target.
      */
-    const s = createSim({ gw: 120, gh: 80, n: 1000, seed: 3, params: { KS, IDLE: Infinity } });
+    const s = createSim({ gw: 120, gh: 80, n: 1000, seed: 3, params: { ...CURSOR_ONLY, KS, IDLE: Infinity } });
     setTarget(s, 90, 40);
     return s;
   }
@@ -117,21 +192,16 @@ test('scent pulls ants towards the target, but they do not collapse to a dot', (
   const d0 = meanDist(s, 90, 40);
   let d = 0;
   let dc = 0;
-  let core = 0;
   for (let t = 1; t <= 750; t++) {
     tick(s);
     tick(control);
     if (t > 450 && t % 10 === 0) {
       d += meanDist(s, 90, 40) / 30;
       dc += meanDist(control, 90, 40) / 30;
-      let c = 0;
-      for (let i = 0; i < s.n; i++) if (Math.hypot(s.x[i] - 90, s.y[i] - 40) < P.FOOD_R + 2) c++;
-      core = Math.max(core, c / s.n);
     }
   }
   assert.ok(d < 0.6 * d0, `mean distance ${d0} -> ${d}`);
   assert.ok(d < 0.7 * dc, `scent ${d} vs no scent ${dc}`);
-  assert.ok(core <= 0.6, `core fraction ${core}`);
 });
 
 test('fed ants lay more trail than hungry ants', () => {
@@ -153,22 +223,24 @@ test('fed ants lay more trail than hungry ants', () => {
   assert.ok(total(1) > 1.2 * total(0));
 });
 
-test('food moves at most VMAX per tick and reaches the target', () => {
+test('cursor food appears where first placed, then moves at most VMAX per tick to the target', () => {
   const s = createSim({ gw: 120, gh: 80, n: 0 });
+  setTarget(s, 60, 40);
+  assert.deepEqual([s.fx[0], s.fy[0]], [60, 40]);
   setTarget(s, 5, 75);
-  let x = s.sx;
-  let y = s.sy;
-  for (let i = 0; i < 600; i++) {
+  let x = s.fx[0];
+  let y = s.fy[0];
+  for (let i = 0; i < 900; i++) {
     stepSource(s);
-    assert.ok(Math.hypot(s.sx - x, s.sy - y) <= P.VMAX + 1e-9);
-    x = s.sx;
-    y = s.sy;
+    assert.ok(Math.hypot(s.fx[0] - x, s.fy[0] - y) <= P.VMAX + 1e-9);
+    x = s.fx[0];
+    y = s.fy[0];
   }
-  assert.ok(Math.hypot(s.sx - 5, s.sy - 75) < 1);
+  assert.ok(Math.hypot(s.fx[0] - 5, s.fy[0] - 75) < 1);
 });
 
 test('re-targeting is slow: ants follow the new target over seconds, not instantly', () => {
-  const s = createSim({ gw: 120, gh: 80, n: 1000, seed: 3, params: { IDLE: Infinity } });
+  const s = createSim({ gw: 120, gh: 80, n: 1000, seed: 3, params: { ...CURSOR_ONLY, IDLE: Infinity } });
   setTarget(s, 20, 40);
   run(s, 400);
   setTarget(s, 100, 40);
@@ -191,6 +263,7 @@ test('idle time spawns the anteater; tiny moves do not count as input', () => {
   assert.equal(s.gain, 0);
 
   const t = createSim({ gw: 60, gh: 40, n: 0 });
+  assert.equal(setTarget(t, 30, 20), true, 'placing the cursor food counts as input');
   t.quiet = 100;
   assert.equal(setTarget(t, t.tx + 0.2, t.ty), false);
   assert.equal(t.quiet, 100);
@@ -235,6 +308,7 @@ test('scatter scares nearby ants, sends them away from the snout, and licks the 
   for (let i = 0; i < s.n; i++) {
     if (s.scare[i] === 0) continue;
     assert.equal(s.fed[i], 0);
+    assert.equal(s.goal[i], -1);
     assert.ok(s.dx[i] >= 0 && s.dx[i] < s.gw && s.dy[i] >= 0 && s.dy[i] < s.gh);
     if ((s.dx[i] - 60) * (s.x[i] - 60) + (s.dy[i] - 40) * (s.y[i] - 40) >= 0) far++;
   }
@@ -260,7 +334,7 @@ test('scared ants arrive at their destination by the time their timer ends', () 
 });
 
 test('full cycle: converge, the anteater breaks up the crowd and licks the trail away', () => {
-  const s = createSim({ gw: 120, gh: 80, n: 1000, seed: 3 });
+  const s = createSim({ gw: 120, gh: 80, n: 1000, seed: 3, params: CURSOR_ONLY });
   setTarget(s, 60, 40);
   run(s, 600);
   const r = P.EATER_R * 80;
@@ -316,7 +390,8 @@ test('extreme sizes and parameters stay finite and in bounds', () => {
     { gw: 1, gh: 1, n: 1 },
     { gw: 30, gh: 20, n: 0 },
     { gw: 2, gh: 300, n: 50 },
-    ...[{ DECAY: 0 }, { DECAY: 1 }, { DIFF: 0 }, { DIFF: 1 }, { SS: 5 }, { KS: 0 }, { KS: 100 }]
+    ...[{ DECAY: 0 }, { DECAY: 1 }, { DIFF: 0 }, { DIFF: 1 }, { SS: 5 }, { KS: 0 }, { KS: 100 },
+      CURSOR_ONLY, { FOOD_MIN: 40, FOOD_MAX: 40 }, { FOOD_R: 0 }, { FOOD_R: 1000 }]
       .map((params) => ({ gw: 40, gh: 30, n: 200, params: { ...params, IDLE: 50 } })),
   ];
   for (const c of cases) {
@@ -362,6 +437,7 @@ test('rescale keeps ants inside a new grid shape and the sim keeps running', () 
   assert.equal(s.T.length, 60 * 200);
   assertSane(s);
   assert.ok(s.tx < 60 && s.ty < 200);
+  for (let j = 0; j < s.fx.length; j++) assert.ok(s.fx[j] < 60 && s.fy[j] < 200 && s.fx[j] >= 0 && s.fy[j] >= 0);
   run(s, 100);
   assertSane(s);
 });

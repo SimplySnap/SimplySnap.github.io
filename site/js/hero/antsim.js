@@ -1,15 +1,16 @@
-//pure ant foraging simulation: physarum-style trail following plus a scent cone around the food
-//all positions are in grid cells; one tick is 1/60 s
+//pure ant foraging simulation: ants follow trails and shuttle between food sources
+//all positions are in grid cells; one tick is 1/60 s; food 0 is the cursor (or the last tap)
 import { mulberry32 } from '../lib/rng.js';
 import { spawnAnteater, stepAnteater } from './anteater.js';
 
 const TAU = 2 * Math.PI;
 
 export const P = Object.freeze({
-  SA: 0.5, SO: 3, RA: 0.35, SS: 0.6, JIT: 0.08, //sensor angle and reach, turn, speed, wobble
-  DEP: 1, DEP_FED: 1.5, TMAX: 10, DECAY: 0.95, DIFF: 0.5, //trail laid, cap, evaporation, spread
-  KS: 1, KF: 0.15, SC: 2, FOOD_R: 3, FED_STEPS: 75, //scent pull (hungry), push (fed), food size
-  EASE: 0.015, VMAX: 0.4, MOVE_EPS: 0.5, //how the food chases the cursor
+  SA: 0.7, SO: 3, RA: 0.35, SS: 0.4, JIT: 0.6, //sensor angle and reach, turn, speed, wobble
+  DEP: 1, DEP_FED: 1.5, TMAX: 10, DECAY: 0.95, DIFF: 0.2, //trail laid, cap, evaporation, spread
+  KS: 1, SC: 2, FOOD_R: 2.5, FED_STEPS: 75, //scent pull, scent tip, eating radius, glow after eating
+  FOOD_MIN: 3, FOOD_MAX: 5, FOOD_GAP: 0.2, //fixed food count, and their spacing (share of the short side)
+  EASE: 0.015, VMAX: 0.25, MOVE_EPS: 0.5, //how the cursor food chases the cursor
   RAMP: 360, IDLE: 720, //ticks for the scent to fade in; idle ticks before the anteater
   EATER_SPEED: 0.11, EATER_R: 0.16, LICK: 0.25, EATER_FADE: 0.98, //diagonals/s, radius per short side
   SCARE_STEPS: 180, SCARE_VMAX: 3.5, //flee time and top speed (times SS)
@@ -30,7 +31,7 @@ export function createSim({ gw, gh, n, seed = 1, touch = false, params = {} }) {
    *
    * Structure:
    * Checks the sizes, merges the parameters, allocates the ant and field arrays,
-   * puts the food at the centre (higher up on touch) and scatters the ants uniformly.
+   * places the fixed food (the cursor food starts switched off) and scatters the ants uniformly.
    */
   if (!(gw >= 1) || !(gh >= 1) || !(n >= 0)) throw new RangeError('createSim: need gw >= 1, gh >= 1, n >= 0');
   gw = Math.floor(gw);
@@ -39,14 +40,13 @@ export function createSim({ gw, gh, n, seed = 1, touch = false, params = {} }) {
   const sim = {
     gw, gh, cap: n, n, touch, p: Object.freeze({ ...P, ...params }), rng: mulberry32(seed),
     x: new Float32Array(n), y: new Float32Array(n), h: new Float32Array(n), fed: new Float32Array(n),
-    dx: new Float32Array(n), dy: new Float32Array(n), scare: new Uint16Array(n),
+    dx: new Float32Array(n), dy: new Float32Array(n), scare: new Uint16Array(n), goal: new Int8Array(n),
     T: new Float32Array(gw * gh), tmp: new Float32Array(gw * gh),
-    tx: gw / 2, ty: gh * (touch ? 0.4 : 0.5), sx: 0, sy: 0,
+    fx: [gw / 2], fy: [gh / 2], cursor: false, tx: gw / 2, ty: gh / 2,
     gain: 0, quiet: 0, armed: true, eater: null, pose: null,
     bodyCells: 0.22 * Math.min(gw, gh),
   };
-  sim.sx = sim.tx;
-  sim.sy = sim.ty;
+  placeFood(sim);
   resetUniform(sim);
   return sim;
 }
@@ -59,8 +59,8 @@ export function resetUniform(sim) {
    * @returns {void}
    *
    * Structure:
-   * Gives each ant a random position and heading, marks it hungry and calm,
-   * zeroes the pheromone field and restarts the scent ramp.
+   * Gives each ant a random position and heading, marks it hungry, calm and aimed at
+   * the nearest food, zeroes the pheromone field and restarts the scent ramp.
    */
   for (let i = 0; i < sim.cap; i++) {
     sim.x[i] = sim.rng() * sim.gw;
@@ -69,13 +69,109 @@ export function resetUniform(sim) {
     sim.fed[i] = 0;
     sim.scare[i] = 0;
   }
+  sim.goal.fill(-1);
   sim.T.fill(0);
   sim.gain = 0;
 }
 
+export function placeFood(sim) {
+  /**
+   * Drops FOOD_MIN to FOOD_MAX fixed food sources at random, spread apart.
+   *
+   * @param {object} sim The simulation (fx and fy hold the cursor food at index 0).
+   * @returns {void}
+   *
+   * Structure:
+   * Picks the count, then places each source uniformly inside the middle 80% of the grid.
+   * A spot closer than FOOD_GAP (share of the short side) to another source is redrawn,
+   * up to 20 times, so sources rarely overlap. They are appended after the cursor food.
+   */
+  const { p, rng, gw, gh } = sim;
+  const k = p.FOOD_MIN + Math.floor(rng() * (p.FOOD_MAX - p.FOOD_MIN + 1));
+  const gap = p.FOOD_GAP * Math.min(gw, gh);
+  for (let j = 0; j < k; j++) {
+    let x = 0;
+    let y = 0;
+    for (let t = 0; t < 20; t++) {
+      x = (0.1 + 0.8 * rng()) * gw;
+      y = (0.1 + 0.8 * rng()) * gh;
+      if (sim.fx.every((fx, i) => i === 0 || Math.hypot(fx - x, sim.fy[i] - y) >= gap)) break;
+    }
+    sim.fx.push(x);
+    sim.fy.push(y);
+  }
+}
+
+export function live(sim, j) {
+  /**
+   * Says whether a food source is on the field.
+   *
+   * @param {object} sim The simulation.
+   * @param {number} j Food index.
+   * @returns {boolean} True for every fixed source, and for the cursor food once it has been placed.
+   *
+   * Structure:
+   * Index 0 is the cursor food, which waits for the first pointer move or tap.
+   */
+  return j > 0 ? j < sim.fx.length : j === 0 && sim.cursor;
+}
+
+export function nearest(sim, x, y) {
+  /**
+   * Finds the closest food source to a point.
+   *
+   * @param {object} sim The simulation.
+   * @param {number} x Point x in cells.
+   * @param {number} y Point y in cells.
+   * @returns {number} Index of the nearest live source, or -1 if there are none.
+   *
+   * Structure:
+   * One pass over the live sources, keeping the smallest squared distance.
+   */
+  let best = -1;
+  let d2 = Infinity;
+  for (let j = 0; j < sim.fx.length; j++) {
+    if (!live(sim, j)) continue;
+    const e = (x - sim.fx[j]) ** 2 + (y - sim.fy[j]) ** 2;
+    if (e < d2) {
+      d2 = e;
+      best = j;
+    }
+  }
+  return best;
+}
+
+export function pickGoal(sim, k) {
+  /**
+   * Chooses where an ant goes after eating at source k.
+   *
+   * @param {object} sim The simulation.
+   * @param {number} k The source the ant just ate at.
+   * @returns {number} Another live source, nearer ones more likely; k if there is no other.
+   *
+   * Structure:
+   * Weighs every other live source by 1 / (distance^2 + 1) and draws one at random.
+   * Ants therefore shuttle mostly between neighbours, and their shared trails
+   * join the sources into a network.
+   */
+  const { fx, fy } = sim;
+  let total = 0;
+  for (let j = 0; j < fx.length; j++) {
+    if (j !== k && live(sim, j)) total += 1 / ((fx[j] - fx[k]) ** 2 + (fy[j] - fy[k]) ** 2 + 1);
+  }
+  let r = sim.rng() * total;
+  let pick = k;
+  for (let j = 0; j < fx.length && r > 0; j++) {
+    if (j === k || !live(sim, j)) continue;
+    r -= 1 / ((fx[j] - fx[k]) ** 2 + (fy[j] - fy[k]) ** 2 + 1);
+    pick = j;
+  }
+  return pick;
+}
+
 export function setTarget(sim, x, y) {
   /**
-   * Moves the target (the cursor) that the food drifts towards.
+   * Moves the target (the cursor or a tap) that the cursor food drifts towards.
    *
    * @param {object} sim The simulation.
    * @param {number} x Target x in cells.
@@ -83,12 +179,21 @@ export function setTarget(sim, x, y) {
    * @returns {boolean} True if this counts as real movement (it resets the idle timer).
    *
    * Structure:
-   * Ignores non-finite input, clamps to the grid, and compares with the last target.
-   * A move bigger than MOVE_EPS resets the idle count and re-arms the anteater.
+   * Ignores non-finite input and clamps to the grid. The first call places the cursor
+   * food right there. Later calls compare with the last target: a move bigger than
+   * MOVE_EPS resets the idle count and re-arms the anteater.
    */
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   x = Math.min(Math.max(x, 0), sim.gw - 0.01);
   y = Math.min(Math.max(y, 0), sim.gh - 0.01);
+  if (!sim.cursor) {
+    sim.cursor = true;
+    sim.fx[0] = sim.tx = x;
+    sim.fy[0] = sim.ty = y;
+    sim.quiet = 0;
+    sim.armed = true;
+    return true;
+  }
   const moved = Math.hypot(x - sim.tx, y - sim.ty) > sim.p.MOVE_EPS;
   sim.tx = x;
   sim.ty = y;
@@ -99,25 +204,27 @@ export function setTarget(sim, x, y) {
   return moved;
 }
 
-export function scentAt(sim, x, y) {
+export function scentAt(sim, x, y, j) {
   /**
-   * Gives the food scent at a point: a cone that rises towards the food.
+   * Gives the scent of one food source at a point: a cone that rises towards it.
    *
    * @param {object} sim The simulation.
    * @param {number} x Point x in cells.
    * @param {number} y Point y in cells.
-   * @returns {number} Minus the softened distance to the food (always negative).
+   * @param {number} j Food index; -1 (no food) gives 0.
+   * @returns {number} Minus the softened distance to source j (negative), or 0.
    *
    * Structure:
    * Returns -sqrt(dx^2 + dy^2 + SC^2). The slope is about 1 per cell everywhere,
    * so distant ants feel it as strongly as near ones; SC rounds off the tip.
    */
-  const dx = x - sim.sx;
-  const dy = y - sim.sy;
+  if (j < 0) return 0;
+  const dx = x - sim.fx[j];
+  const dy = y - sim.fy[j];
   return -Math.sqrt(dx * dx + dy * dy + sim.p.SC * sim.p.SC);
 }
 
-export function sense(sim, x, y, g) {
+export function sense(sim, x, y, g, j) {
   /**
    * Reads what one ant sensor feels at a point.
    *
@@ -125,18 +232,19 @@ export function sense(sim, x, y, g) {
    * @param {number} x Sensor x in cells.
    * @param {number} y Sensor y in cells.
    * @param {number} g Scent weight (positive attracts, negative repels).
+   * @param {number} j The food source the ant is heading for (-1 for none).
    * @returns {number} Trail strength plus weighted scent, or -Infinity outside the grid.
    *
    * Structure:
    * Walls read as -Infinity so ants steer away. Inside, adds the cell's trail to g * scent.
    */
   if (x < 0 || y < 0 || x >= sim.gw || y >= sim.gh) return -Infinity;
-  return sim.T[(y | 0) * sim.gw + (x | 0)] + g * scentAt(sim, x, y);
+  return sim.T[(y | 0) * sim.gw + (x | 0)] + g * scentAt(sim, x, y, j);
 }
 
 export function stepSource(sim) {
   /**
-   * Moves the food a little way towards the target, so the ants follow slowly.
+   * Moves the cursor food a little way towards the target, so the ants follow slowly.
    *
    * @param {object} sim The simulation.
    * @returns {void}
@@ -145,13 +253,13 @@ export function stepSource(sim) {
    * Eases by a fraction EASE of the gap (plus a small floor so it arrives),
    * capped at VMAX cells per tick.
    */
-  const ex = sim.tx - sim.sx;
-  const ey = sim.ty - sim.sy;
+  const ex = sim.tx - sim.fx[0];
+  const ey = sim.ty - sim.fy[0];
   const d = Math.hypot(ex, ey);
   if (d < 1e-6) return;
   const m = Math.min(d, sim.p.VMAX, d * sim.p.EASE + 0.05);
-  sim.sx += (ex / d) * m;
-  sim.sy += (ey / d) * m;
+  sim.fx[0] += (ex / d) * m;
+  sim.fy[0] += (ey / d) * m;
 }
 
 function flee(sim, i) {
@@ -191,29 +299,30 @@ export function stepAnts(sim) {
    * @returns {void}
    *
    * Structure:
-   * Scared ants flee and lay nothing. Others read three sensors (left, ahead, right)
-   * and turn towards the strongest (Jones' physarum rule), wobble, step, bounce off
-   * walls with a random heading, and lay trail. Hungry ants feel the scent pull;
-   * fed ants feel it push. A hungry ant reaching the food turns round and becomes fed,
-   * and its fed level fades back to hungry over FED_STEPS ticks.
+   * Scared ants flee and lay nothing. Others smell only their goal (the nearest source
+   * until they first eat), read three sensors (left, ahead, right) and turn towards the
+   * strongest (Jones' physarum rule), wobble, step, bounce off walls with a random
+   * heading, and lay trail. An ant reaching its goal turns round, glows as fed (laying
+   * more trail) for FED_STEPS ticks, and is given a new goal by pickGoal.
    */
-  const { p, gw, gh, x, y, h, fed, scare, T, rng } = sim;
+  const { p, gw, gh, x, y, h, fed, scare, goal, T, rng } = sim;
   const ca = Math.cos(p.SA);
   const sa = Math.sin(p.SA);
   const r2 = p.FOOD_R * p.FOOD_R;
+  const g = sim.gain * p.KS;
   for (let i = 0; i < sim.n; i++) {
     if (scare[i] > 0) {
       flee(sim, i);
       continue;
     }
-    const g = fed[i] > 0 ? -sim.gain * p.KF : sim.gain * p.KS;
     const c = Math.cos(h[i]);
     const s = Math.sin(h[i]);
     const px = x[i];
     const py = y[i];
-    const C = sense(sim, px + p.SO * c, py + p.SO * s, g);
-    const L = sense(sim, px + p.SO * (c * ca + s * sa), py + p.SO * (s * ca - c * sa), g);
-    const R = sense(sim, px + p.SO * (c * ca - s * sa), py + p.SO * (s * ca + c * sa), g);
+    const j = goal[i] >= 0 && live(sim, goal[i]) ? goal[i] : nearest(sim, px, py);
+    const C = sense(sim, px + p.SO * c, py + p.SO * s, g, j);
+    const L = sense(sim, px + p.SO * (c * ca + s * sa), py + p.SO * (s * ca - c * sa), g, j);
+    const R = sense(sim, px + p.SO * (c * ca - s * sa), py + p.SO * (s * ca + c * sa), g, j);
     let a = h[i];
     if (C >= L && C >= R) a = h[i]; //ahead is best: keep going
     else if (C < L && C < R) a += rng() < 0.5 ? -p.RA : p.RA;
@@ -232,10 +341,9 @@ export function stepAnts(sim) {
     h[i] = a;
     const k = (ny | 0) * gw + (nx | 0);
     T[k] = Math.min(p.TMAX, T[k] + (fed[i] > 0 ? p.DEP_FED : p.DEP));
-    const fx = nx - sim.sx;
-    const fy = ny - sim.sy;
-    if (fed[i] === 0 && sim.gain > 0.5 && fx * fx + fy * fy < r2) {
+    if (j >= 0 && sim.gain > 0.5 && (nx - sim.fx[j]) ** 2 + (ny - sim.fy[j]) ** 2 < r2) {
       fed[i] = 1;
+      goal[i] = pickGoal(sim, j);
       h[i] = (a + Math.PI + rng() - 0.5) % TAU;
     } else if (fed[i] > 0) {
       fed[i] = Math.max(0, fed[i] - 1 / p.FED_STEPS);
@@ -287,7 +395,7 @@ export function scatter(sim, cx, cy, r) {
    * @returns {number} How many ants were newly scared.
    *
    * Structure:
-   * Each calm ant within r becomes scared and hungry, with a random destination on
+   * Each calm ant within r becomes scared, hungry and goal-less, with a random destination on
    * its own side of the snout (up to 6 tries), so it never runs through the anteater.
    * Then every cell within r of the snout is multiplied by LICK.
    */
@@ -309,6 +417,7 @@ export function scatter(sim, cx, cy, r) {
     sim.dy[i] = qy;
     sim.scare[i] = p.SCARE_STEPS;
     sim.fed[i] = 0;
+    sim.goal[i] = -1;
     hit++;
   }
   const j0 = Math.max(0, Math.floor(cy - r));
@@ -336,7 +445,8 @@ export function tick(sim) {
    * Counts idle time. While an anteater walks, it scatters ants and the scent stays off;
    * when it leaves, the idle count restarts and (on desktop) it waits for new input.
    * Otherwise the scent ramps up, and once the visitor has been idle long enough an
-   * anteater is spawned. Then the food, ants and field are stepped.
+   * anteater is spawned; it walks through the cursor food if placed, else a random
+   * fixed one. Then the cursor food, ants and field are stepped.
    */
   const p = sim.p;
   sim.quiet++;
@@ -353,7 +463,9 @@ export function tick(sim) {
   } else {
     sim.gain = Math.min(1, sim.gain + 1 / p.RAMP);
     if (sim.armed && sim.gain === 1 && sim.quiet > p.IDLE) {
-      sim.eater = spawnAnteater(sim.gw, sim.gh, sim.tx, sim.ty, sim.rng, p, sim.bodyCells);
+      const j = sim.cursor ? 0 : 1 + Math.floor(sim.rng() * (sim.fx.length - 1));
+      const [ax, ay] = j < sim.fx.length ? [sim.fx[j], sim.fy[j]] : [sim.gw / 2, sim.gh / 2];
+      sim.eater = spawnAnteater(sim.gw, sim.gh, ax, ay, sim.rng, p, sim.bodyCells);
       sim.gain = 0;
     }
   }
@@ -388,7 +500,7 @@ export function rescale(sim, gw, gh) {
    * @returns {object} The same simulation.
    *
    * Structure:
-   * Scales every position (ants, destinations, target, food) by the size ratio and
+   * Scales every position (ants, destinations, target, food sources) by the size ratio and
    * clamps it inside, reallocates a cleared field, and drops any anteater.
    */
   if (!(gw >= 1) || !(gh >= 1)) throw new RangeError('rescale: need gw >= 1, gh >= 1');
@@ -404,8 +516,8 @@ export function rescale(sim, gw, gh) {
   }
   sim.tx = fitInside(sim.tx, fx, gw);
   sim.ty = fitInside(sim.ty, fy, gh);
-  sim.sx = fitInside(sim.sx, fx, gw);
-  sim.sy = fitInside(sim.sy, fy, gh);
+  sim.fx = sim.fx.map((v) => fitInside(v, fx, gw));
+  sim.fy = sim.fy.map((v) => fitInside(v, fy, gh));
   sim.gw = gw;
   sim.gh = gh;
   sim.T = new Float32Array(gw * gh);

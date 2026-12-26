@@ -6,8 +6,9 @@ import { BG, colourRamp } from '../lib/colour.js';
 const PERIOD = 900;     //steps to morph from one keyframe to the next (15 s)
 const POINTS = 4000;    //map iterations per step
 const DECAY = 0.983;    //per-step fade of the density buffer
-const MAX_W = 300;      //density buffer is capped at this size, then scaled up
-const MAX_H = 225;
+const PIX = 4;          //css pixels per density cell: big, crisp pixels on purpose
+const MAX_W = 160;      //density buffer is capped at this size, so huge canvases get bigger pixels
+const MAX_H = 120;
 const FILL = 40000;     //points plotted at init, each weighted to match the steady-state density
 const RUN = 1000;       //points per short orbit before a fresh random start
 const NUDGE = 0.5;      //largest change of each parameter between keyframes
@@ -208,21 +209,21 @@ export function init(w, h, seed) {
    * @param {number} w Canvas width in CSS pixels.
    * @param {number} h Canvas height in CSS pixels.
    * @param {number} seed Integer seed.
-   * @returns {object} State: size, buffer size, density buffer, generator, keyframes, blend progress, ink level.
+   * @returns {object} State: size, cell size, buffer size, density buffer, generator, keyframes, blend progress, ink level.
    *
    * Structure:
-   * Caps the buffer at 300x225 keeping the aspect ratio, picks two linked keyframes
-   * (falling back to a known good set), then accumulates FILL points of the first so
-   * the card is never blank. Each weighs as much as the steady state would, so the
+   * Gives each buffer cell PIX css pixels (more if the buffer would pass 160x120),
+   * picks two linked keyframes (falling back to a known good set), then accumulates
+   * FILL points of the first so the card is never blank. Each weighs as much as the steady state would, so the
    * picture has its final darkness at once and step() smooths out the grain. The ink
    * level (density drawn darkest) is INK times the average steady-state density, so
    * spread-out and tight shapes both read well.
    */
-  const s = Math.min(1, MAX_W / w, MAX_H / h);
-  const bw = Math.max(1, Math.round(w * s)), bh = Math.max(1, Math.round(h * s));
+  const pix = Math.max(PIX, w / MAX_W, h / MAX_H);
+  const bw = Math.max(1, Math.ceil(w / pix)), bh = Math.max(1, Math.ceil(h / pix));
   const rng = mulberry32(seed);
   const k0 = pickParams(rng) ?? { ...FALLBACK, ...chaosBox(FALLBACK) };
-  const st = { w, h, bw, bh, rng, k0, k1: pickParams(rng, k0) ?? k0, next: null, u: 0,
+  const st = { w, h, pix, bw, bh, rng, k0, k1: pickParams(rng, k0) ?? k0, next: null, u: 0,
     hist: new Float32Array(bw * bh), gain: 1, ink: INK * POINTS / (1 - DECAY) / (bw * bh) };
   accumulate(st, k0, FILL, POINTS / (1 - DECAY) / FILL);
   return st;
@@ -271,8 +272,8 @@ export function draw(ctx, st) {
    *
    * Structure:
    * Lazily makes a hidden pixel layer at buffer size. Tone-maps the buffer into it,
-   * fills the background, then draws it stretched with smoothing, which softens the
-   * filaments.
+   * fills the background, then draws it scaled up without smoothing, so each density
+   * cell shows as one crisp square of pix css pixels (the last row and column may be cut off).
    */
   st.layer ??= pixelLayer(st.bw, st.bh);
   const { canvas, ctx: cx, img } = st.layer;
@@ -280,6 +281,6 @@ export function draw(ctx, st) {
   cx.putImageData(img, 0, 0);
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, st.w, st.h);
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(canvas, 0, 0, st.w, st.h);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(canvas, 0, 0, st.bw * st.pix, st.bh * st.pix);
 }

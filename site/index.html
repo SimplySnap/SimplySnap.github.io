@@ -7,25 +7,29 @@
   <meta name="description" content="Titus Parker's personal website.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
+  <script src="js/theme.js"></script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
 
-  <!--===== menu bar =====-->
+  <!--===== hero: ant search animation (js/hero/) =====-->
+  <section id="hero" class="hero">
+    <canvas aria-label="Ants searching for food and building trails between the food sources" role="img"></canvas>
+    <p class="hero-hint">scroll &darr;</p>
+  </section>
+
+  <!--===== menu bar: sits under the hero, then sticks to the top =====-->
   <nav class="nav">
     <a class="nav-name" href="#">Titus Parker</a>
     <div class="nav-links">
       <a href="#about">About</a>
       <a href="#projects">Projects</a>
       <a href="CV/">CV</a>
+      <button class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+      </button>
     </div>
   </nav>
-
-  <!--===== hero: ant search animation (js/hero/) =====-->
-  <section id="hero" class="hero">
-    <canvas aria-label="Ants searching for your cursor" role="img"></canvas>
-    <p class="hero-hint">scroll &darr;</p>
-  </section>
 
   <!--===== about =====-->
   <section id="about" class="about">
@@ -40,7 +44,7 @@
 
       <p>My interests broadly encompass bio-computation and statistical physics. More specifically, I like optimization (reinforcement learning, distributed learning, stochastic control) and earth systems science (mathematical ecology and computational earth systems science) &amp; in particular their <em>overlap</em>.</p>
 
-      <p>I am a current MS candidate in Computational &amp; Mathematical Engineering at Stanford and a member of the Tuljapurkar population demography lab at Stanford. I also hold a BS in mathematics also from Stanford. I have startup and research experience across aerospace software engineering, gpu-native optimization, mathematical finance, physics modelling and machine learning.</p>
+      <p>I am a current MS candidate in Computational &amp; Mathematical Engineering at Stanford and a member of the Tuljapurkar population demography lab at Stanford. I also hold a BS in mathematics from Stanford. I have startup and research experience across aerospace software engineering, gpu-native optimization, mathematical finance, physics modelling and machine learning.</p>
 
       <p class="links">
         <a href="https://github.com/SimplySnap"><img src="img/github.png" alt="" width="20" height="20">GitHub</a>
@@ -58,8 +62,8 @@
       <canvas data-anim="fire" role="img" aria-label="A wildfire spreading while fire units are dispatched to contain it"></canvas>
       <div class="project-text">
         <h2>Fire Agency Resource Allocation</h2>
-        <p class="date">TODO: dates</p>
-        <p>Working on a team of three on wildfire detection, and unit allocation. Working with CalFire, we won a $50k prize for the inaugural Stanford FireWerx Hackathon and support for startup commercialization. We also reduced initial action plan creation from the order of hours to seconds, potentially critically accelerating wildfire reduction in those first few critical moments of fire spread.</p>
+        <p class="date">October 2026 - Present</p>
+        <p>Working on a team of three on wildfire detection, and unit allocation. Working with CalFire, we won a $50k prize for the inaugural Stanford FireWerx Hackathon and support for startup commercialization. We also sped up the creation of an initial action plan, from the order of hours to seconds, potentially critically accelerating wildfire reduction in those first few critical moments of fire spread.</p>
       </div>
     </article>
 
@@ -67,8 +71,8 @@
       <canvas data-anim="xy" role="img" aria-label="Coloured oscillators on a graph slowly synchronising"></canvas>
       <div class="project-text">
         <h2>XY Synchrony on Graphs</h2>
-        <p class="date">TODO: dates</p>
-        <p>Deriving and simulating how certain spatially-structured ecosystems can be modelled as the graph XY model from statistical physics. I extend <a href="https://arxiv.org/abs/2511.13501">Golmohammadi et al. [2025]</a> to show that spectral graph parameters affect ecosystem synchronization and robustness. Currently working on turning this into a paper.</p>
+        <p class="date">November 2026 - Present</p>
+        <p>Deriving and simulating how certain spatially-structured ecosystems can be modelled as the graph XY model from statistical physics. I extend <a href="https://arxiv.org/abs/2511.13501">Golmohammadi et al. [2025]</a> to show that spectral graph parameters affect ecosystem synchronization and robustness. Currently working on turning this into a paper for journal submission.</p>
       </div>
     </article>
 
@@ -108,7 +112,7 @@
         <p class="date">June&ndash;September 2025</p>
         <p>I was part of a four person team working with AMD and IPAM (Institute for Pure and Applied Mathematics) aiming to implement a convex optimization algorithm using PyTorch to solve linear programs. The algorithm is called the 'Primal Dual Hybrid Gradient Method', and is easily accelerated by GPUs with parallelization. The project sought to see if this could be done using PyTorch, instead of more complicated kernel optimization and C code, enabling developers to easier 'see' what's going on compared to other implementations.</p>
         <p>This project culminated in the release of an open source python package: simply run <i>pip install torchPDLP</i>, which will be updated periodically. Our repository can be found <a href="https://github.com/SimplySnap/torchPDLP">here</a>. For bugs, please report them on github and we will update the package periodically. A final report containing our results can be found <a href="https://arxiv.org/abs/2508.16806v1">here</a>. Our implementation yielded orders of magnitude of speedup on large LP instances when compared to CPU methods.</p>
-        <p>Finally, I developed a fully novel parallel algorithm to find a better starting point for general convex optimization problems. This is called 'fishnet casting' and is inspired by genetic algorithm literature: crossover, mutation and selection. This has yielded mixed results, though seems to scale better with size of problems. After a month of fine tuning, I have put this idea on pause, simply because fishnet was based on an assumption that the Primal Dual Hybrid Gradient algorithm is very start-point sensitive in runtime, which, through testing, I have validated it is not. Though this enhancement (a more basic form), is found in the master branch &amp; python package, a more robust implementation is found <a href="https://github.com/SimplySnap/torchPDLP/branches/fishnet-casting">here</a>.</p>
+        <p>Finally, I developed a fully novel parallel algorithm to find a better starting point for general convex optimization problems. This is called 'fishnet casting' and is inspired by genetic algorithm literature: crossover, mutation and selection. This has yielded mixed results, though seems to scale better with size of problems. After a month of fine tuning, I have put this idea on pause, simply because fishnet was based on an assumption that the Primal Dual Hybrid Gradient algorithm is very start-point sensitive in runtime, which, through testing, I have validated it is not. Though this enhancement (a more basic form), is found in the master branch &amp; python package, a more robust implementation is found <a href="https://github.com/SimplySnap/torchPDLP/tree/ellipsoid-scattering">here</a>.</p>
       </div>
     </article>
 

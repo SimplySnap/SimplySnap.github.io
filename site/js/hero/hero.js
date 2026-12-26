@@ -1,12 +1,10 @@
 //hero controller: sizes the sim to the screen, feeds it the cursor, runs and draws it
 import { createSim, setTarget, tick, rescale } from './antsim.js';
-import { makeLut, drawField, drawAnts, drawFood, drawAnteater } from './render.js';
+import { drawBackground, drawAnts, drawFood, drawAnteater } from './render.js';
 import { createLoop } from '../lib/loop.js';
-import { fitCanvas, pixelLayer } from '../lib/canvas.js';
-import { BG } from '../lib/colour.js';
+import { fitCanvas } from '../lib/canvas.js';
 
-const STOPS = [[0, BG], [0.5, '#d98ca0'], [1, '#6d2443']];
-const STILL_TICKS = 240;
+const STILL_TICKS = 600;
 
 export function gridFor(cssW, cssH, coarse) {
   /**
@@ -19,13 +17,14 @@ export function gridFor(cssW, cssH, coarse) {
    *   Cell size in px, grid size in cells, ant count, and anteater length in px.
    *
    * Structure:
-   * Cells are at least 5 px and grow so the grid stays near 60k cells. Ants are 7% of
-   * the cells, clamped to 600..4000 (1500 on touch). The anteater is 22% of the short side.
+   * Cells are whole pixels, at least 8 px, and grow so the grid stays near 20k cells.
+   * Ants are 4% of the cells, clamped to 300..900 (600 on touch). The anteater is 22%
+   * of the short side.
    */
-  const cell = Math.max(5, Math.sqrt((cssW * cssH) / 60000));
+  const cell = Math.max(8, Math.ceil(Math.sqrt((cssW * cssH) / 20000)));
   const gw = Math.max(1, Math.ceil(cssW / cell));
   const gh = Math.max(1, Math.ceil(cssH / cell));
-  const n = Math.min(Math.max(Math.round(gw * gh * 0.07), 600), coarse ? 1500 : 4000);
+  const n = Math.min(Math.max(Math.round(gw * gh * 0.04), 300), coarse ? 600 : 900);
   const body = Math.min(Math.max(0.22 * Math.min(cssW, cssH), 90), 220);
   return { cell, gw, gh, n, body };
 }
@@ -41,16 +40,14 @@ export function initHero(section, canvas, { reduced }) {
    *
    * Structure:
    * fitCanvas reports sizes; the first builds the sim at once, later ones are debounced
-   * (on touch, small height-only changes from the address bar are ignored). Mouse moves
-   * steer the food; taps move it. The loop ticks the sim and draws it, and halves the ant
+   * (on touch, small height-only changes from the address bar are ignored). The first
+   * mouse move or tap places the cursor food, and later ones move it. The loop ticks the sim and draws it, and halves the ant
    * count (at most twice) if the real frame rate stays low. With reduced motion there is no loop and
    * no input: a fixed sim is pre-run in small chunks and drawn once.
    */
   const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const lut = makeLut(STOPS);
   let sim = null;
   let g = null;
-  let layer = null;
   let ctx = null;
   let size = [0, 0];
   let built = [0, 0];
@@ -73,11 +70,11 @@ export function initHero(section, canvas, { reduced }) {
      * @returns {void}
      *
      * Structure:
-     * Field (which also clears), ants, food ring, then the anteater if one is walking.
+     * Background, ants, food, then the anteater if one is walking.
      */
-    drawField(ctx, layer, sim, lut, g.cell);
+    drawBackground(ctx, sim, g.cell);
     drawAnts(ctx, sim, g.cell);
-    drawFood(ctx, sim, g.cell, performance.now() / 400, coarse);
+    drawFood(ctx, sim, g.cell, performance.now() / 400);
     if (sim.pose) drawAnteater(ctx, sim.pose, g.cell);
   }
 
@@ -91,7 +88,7 @@ export function initHero(section, canvas, { reduced }) {
      * Keeps a moving average of the time between loop draws. That time includes the
      * browser's painting, which a timer around the JavaScript alone would miss. If the
      * average stays above 1.5 times the expected gap for 60 draws, the active ant count
-     * is halved (never below 400, at most twice).
+     * is halved (never below 200, at most twice).
      */
     const t = performance.now();
     if (last) avg += (Math.min(t - last, 250) - avg) * 0.05;
@@ -99,7 +96,7 @@ export function initHero(section, canvas, { reduced }) {
     render();
     slow = avg > 1.5 * gap ? slow + 1 : 0;
     if (slow >= 60 && cuts < 2) {
-      sim.n = Math.max(Math.min(400, sim.n), sim.n >> 1);
+      sim.n = Math.max(Math.min(200, sim.n), sim.n >> 1);
       cuts++;
       slow = 0;
       avg = 0;
@@ -114,15 +111,16 @@ export function initHero(section, canvas, { reduced }) {
      *
      * Structure:
      * Works out the grid. Keeps the existing ants with rescale when the ant count is
-     * unchanged; otherwise starts fresh. Reduced motion always starts fresh from seed 1
-     * and pre-runs; otherwise one frame is drawn and the loop is started if wanted.
+     * unchanged; otherwise starts fresh with a random seed, so the food lands somewhere
+     * new on each visit. Reduced motion always starts fresh from seed 1 and pre-runs;
+     * otherwise one frame is drawn and the loop is started if wanted.
      */
     built = size;
     g = gridFor(size[0], size[1], coarse);
-    if (reduced || !sim || sim.cap !== g.n) sim = createSim({ gw: g.gw, gh: g.gh, n: g.n, seed: 1, touch: coarse });
+    const seed = reduced ? 1 : (Math.random() * 2 ** 32) >>> 0;
+    if (reduced || !sim || sim.cap !== g.n) sim = createSim({ gw: g.gw, gh: g.gh, n: g.n, seed, touch: coarse });
     else rescale(sim, g.gw, g.gh);
     sim.bodyCells = g.body / g.cell;
-    layer = pixelLayer(g.gw, g.gh);
     if (reduced) prewarm();
     else render();
     apply();

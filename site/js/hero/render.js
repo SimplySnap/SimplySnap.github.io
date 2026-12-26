@@ -1,118 +1,76 @@
-//hero drawing: pheromone field through a colour table, ants as dashes, food ring, anteater
-import { colourRamp } from '../lib/colour.js';
+//hero drawing: ants as grid squares, food as pixel blocks, and the anteater
+import { BG } from '../lib/colour.js';
 
-export function makeLut(stops) {
-  /**
-   * Builds a 256-entry colour table for the pheromone field.
-   *
-   * @param {Array<[number, string]>} stops Sorted [position in 0..1, '#rrggbb'] pairs,
-   *   starting at 0 and ending at 1.
-   * @returns {Uint32Array} 256 opaque pixels, packed for a little-endian ImageData view.
-   *
-   * Structure:
-   * Entry j sits at t = (1 - exp(-j/60)), rescaled so entry 255 is exactly 1. This spends
-   * most of the table on faint trails. colourRamp blends the two stops around t, and its
-   * bytes are read as packed pixels.
-   */
-  const top = 1 - Math.exp(-255 / 60);
-  return new Uint32Array(colourRamp(stops, (j) => (1 - Math.exp(-j / 60)) / top).buffer);
-}
+const HUNGRY = '#3d2430';
+const FED = '#1f6f68';
+const FOOD = '#c2185b';
 
-export function fillField(buf32, T, lut) {
+export function drawBackground(ctx, sim, cellPx) {
   /**
-   * Converts pheromone values into pixels.
+   * Clears the frame to the page colour.
    *
-   * @param {Uint32Array} buf32 Pixel buffer, one entry per cell.
-   * @param {Float32Array} T Pheromone field (0 to about 10).
-   * @param {Uint32Array} lut Colour table from makeLut.
-   * @returns {void}
-   *
-   * Structure:
-   * Scales each value by 25.5 into a table index, capped at 255.
-   */
-  for (let i = 0; i < T.length; i++) buf32[i] = lut[Math.min(255, T[i] * 25.5) | 0];
-}
-
-export function drawField(ctx, layer, sim, lut, cellPx) {
-  /**
-   * Paints the pheromone field over the whole canvas.
-   *
-   * @param {CanvasRenderingContext2D} ctx Visible canvas context, in CSS pixels.
-   * @param {object} layer The field layer from pixelLayer (lib/canvas.js).
-   * @param {object} sim The simulation.
-   * @param {Uint32Array} lut Colour table.
+   * @param {CanvasRenderingContext2D} ctx Canvas context, in CSS pixels.
+   * @param {object} sim The simulation (for the grid size).
    * @param {number} cellPx Cell size in CSS pixels.
    * @returns {void}
    *
    * Structure:
-   * Fills the pixels, uploads them, then stretches the small canvas over the big one
-   * with smoothing. The table is opaque, so this also clears the previous frame.
+   * One fillRect over the whole grid.
    */
-  fillField(layer.u32, sim.T, lut);
-  layer.ctx.putImageData(layer.img, 0, 0);
-  ctx.imageSmoothingEnabled = true;
   ctx.globalAlpha = 1;
-  ctx.drawImage(layer.canvas, 0, 0, sim.gw * cellPx, sim.gh * cellPx);
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, sim.gw * cellPx, sim.gh * cellPx);
 }
 
 export function drawAnts(ctx, sim, cellPx) {
   /**
-   * Draws every active ant as a short dash along its heading.
+   * Draws every active ant as one square filling the cell it stands on.
    *
    * @param {CanvasRenderingContext2D} ctx Canvas context, in CSS pixels.
    * @param {object} sim The simulation.
-   * @param {number} cellPx Cell size in CSS pixels.
+   * @param {number} cellPx Cell size in CSS pixels (a whole number keeps edges crisp).
    * @returns {void}
    *
    * Structure:
-   * Builds two paths in one pass (hungry or fleeing ants, and fed ants), then strokes
-   * each once, so the cost is two draw calls whatever the ant count.
+   * Snaps each ant to its cell and adds a square, one pixel smaller than the cell so the
+   * grid shows, to one of two paths (hungry or just fed). Each path is filled once,
+   * so the cost is two draw calls whatever the ant count.
    */
   const hungry = new Path2D();
   const fed = new Path2D();
+  const side = Math.max(1, cellPx - 1);
   for (let i = 0; i < sim.n; i++) {
-    const path = sim.fed[i] > 0 ? fed : hungry;
-    const x = sim.x[i] * cellPx;
-    const y = sim.y[i] * cellPx;
-    const c = Math.cos(sim.h[i]) * 1.6;
-    const s = Math.sin(sim.h[i]) * 1.6;
-    path.moveTo(x - c, y - s);
-    path.lineTo(x + c, y + s);
+    (sim.fed[i] > 0 ? fed : hungry).rect((sim.x[i] | 0) * cellPx, (sim.y[i] | 0) * cellPx, side, side);
   }
-  ctx.lineWidth = 1.3;
-  ctx.lineCap = 'butt';
-  ctx.globalAlpha = 0.85;
-  ctx.strokeStyle = '#3d2430';
-  ctx.stroke(hungry);
-  ctx.strokeStyle = '#1f6f68';
-  ctx.stroke(fed);
-  ctx.globalAlpha = 1;
+  ctx.fillStyle = HUNGRY;
+  ctx.fill(hungry);
+  ctx.fillStyle = FED;
+  ctx.fill(fed);
 }
 
-export function drawFood(ctx, sim, cellPx, t, touch) {
+export function drawFood(ctx, sim, cellPx, t) {
   /**
-   * Draws the pulsing ring that marks the food.
+   * Draws each food source on the field as a gently pulsing 3x3 block of cells.
    *
    * @param {CanvasRenderingContext2D} ctx Canvas context, in CSS pixels.
-   * @param {object} sim The simulation (uses the food position sx, sy).
+   * @param {object} sim The simulation (food in fx, fy; index 0 only once placed).
    * @param {number} cellPx Cell size in CSS pixels.
    * @param {number} t Time in any unit; drives the pulse.
-   * @param {boolean} touch True on touch screens, which adds a centre dot.
    * @returns {void}
    *
    * Structure:
-   * One ring of radius FOOD_R cells with a slowly pulsing opacity, plus a dot on touch.
+   * Builds one path of nine squares per source, centred on the source's cell, and fills it.
    */
-  const x = sim.sx * cellPx;
-  const y = sim.sy * cellPx;
-  ctx.globalAlpha = 0.5 + 0.2 * Math.sin(t);
-  ctx.strokeStyle = '#1f6f68';
-  ctx.fillStyle = '#1f6f68';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(x, y, sim.p.FOOD_R * cellPx, 0, 2 * Math.PI);
-  ctx.stroke();
-  if (touch) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  const path = new Path2D();
+  const side = Math.max(1, cellPx - 1);
+  for (let j = sim.cursor ? 0 : 1; j < sim.fx.length; j++) {
+    const cx = sim.fx[j] | 0;
+    const cy = sim.fy[j] | 0;
+    for (let k = 0; k < 9; k++) path.rect((cx + (k % 3) - 1) * cellPx, (cy + ((k / 3) | 0) - 1) * cellPx, side, side);
+  }
+  ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t);
+  ctx.fillStyle = FOOD;
+  ctx.fill(path);
   ctx.globalAlpha = 1;
 }
 
