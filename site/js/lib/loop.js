@@ -17,8 +17,9 @@ export function createLoop({ step, draw, hz = 60, maxSteps = 3, every = 1, raf, 
    *
    * Structure:
    * Each frame adds the elapsed time (clamped to 0.1 s) to an accumulator, then
-   * runs fixed steps of 1/hz while time remains, up to maxSteps, then draws.
-   * Leftover time beyond one step is dropped. stop() cancels the pending frame,
+   * runs fixed steps of 1/hz while time remains, up to maxSteps, then draws if any
+   * step ran (fast screens get no repeat draws of the same state). Leftover time
+   * beyond one step is dropped. stop() cancels the pending frame,
    * so a stopped loop costs nothing. start() resets the clock, so the first
    * frame after a pause never jumps.
    */
@@ -32,6 +33,15 @@ export function createLoop({ step, draw, hz = 60, maxSteps = 3, every = 1, raf, 
   let frames = 0;
 
   function frame() {
+    /**
+     * Runs one animation frame.
+     *
+     * @returns {void}
+     *
+     * Structure:
+     * Queues the next frame, adds the elapsed time, skips frames that every says to
+     * skip, runs the due steps, and draws only when at least one step ran.
+     */
     id = raf(frame);
     const t = now();
     acc += Math.min(Math.max(t - last, 0) / 1000, 0.1);
@@ -45,22 +55,46 @@ export function createLoop({ step, draw, hz = 60, maxSteps = 3, every = 1, raf, 
       n++;
     }
     acc = Math.min(acc, dt);
-    draw();
+    if (n > 0) draw();
   }
 
   return {
     start() {
+      /**
+       * Starts the loop; does nothing if it is already running.
+       *
+       * @returns {void}
+       *
+       * Structure:
+       * Resets the clock and the time owed, then queues the first frame.
+       */
       if (id !== null) return;
       last = now();
       acc = 0;
       id = raf(frame);
     },
     stop() {
+      /**
+       * Stops the loop; does nothing if it is already stopped.
+       *
+       * @returns {void}
+       *
+       * Structure:
+       * Cancels the queued frame, so a stopped loop costs nothing.
+       */
       if (id === null) return;
       caf(id);
       id = null;
     },
     running() {
+      /**
+       * Tells whether the loop is running.
+       *
+       * @returns {boolean} True while a frame is queued.
+       *
+       * Structure:
+       * Checks for a queued frame id.
+       */
       return id !== null;
     },
   };

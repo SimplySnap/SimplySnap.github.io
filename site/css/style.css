@@ -137,6 +137,19 @@ h1, h2 { line-height: 1.2; margin: 0 0 0.4em; }
   text-align: right;
 }
 
+/*a long description fades out at the bottom until it is scrolled to the end; text that fits has no scroll timeline, so no fade*/
+@supports (animation-timeline: scroll()) {
+  .project-text {
+    animation: more-below linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+@keyframes more-below {
+  0%, 96% { mask-image: linear-gradient(#000 calc(100% - 4rem), transparent); }
+  100% { mask-image: none; }
+}
+
 .date {
   margin-top: 0;
   color: var(--muted);
@@ -188,5 +201,6 @@ h1, h2 { line-height: 1.2; margin: 0 0 0.4em; }
     max-height: none;
     overflow: visible;
     text-align: left;
+    animation: none;
   }
 }

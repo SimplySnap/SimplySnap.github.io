@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mulberry32, gauss } from '../site/js/lib/rng.js';
 import { createLoop } from '../site/js/lib/loop.js';
 import { heroFade, pickActive } from '../site/js/lib/scroll.js';
+import { hexToRgb, colourRamp } from '../site/js/lib/colour.js';
 
 function fakeFrames() {
   /**
@@ -24,6 +25,15 @@ function fakeFrames() {
     caf: (id) => { queue.delete(id); },
     now: () => t,
     tick(ms) {
+      /**
+       * Advances the fake clock and fires the frames queued so far.
+       *
+       * @param {number} ms Milliseconds to advance.
+       * @returns {void}
+       *
+       * Structure:
+       * Moves the clock, takes a copy of the queue, clears it, then runs each callback.
+       */
       t += ms;
       const due = [...queue.values()];
       queue.clear();
@@ -76,7 +86,7 @@ test('loop: start is idempotent and stop leaves no pending frame', () => {
   loop.stop();
 });
 
-test('loop: 120 Hz frames give about 60 steps per second', () => {
+test('loop: 120 Hz frames give about 60 steps and draws per second', () => {
   const f = fakeFrames();
   let steps = 0;
   let draws = 0;
@@ -84,7 +94,7 @@ test('loop: 120 Hz frames give about 60 steps per second', () => {
   loop.start();
   for (let i = 0; i < 120; i++) f.tick(1000 / 120);
   assert.ok(Math.abs(steps - 60) <= 1, `steps=${steps}`);
-  assert.equal(draws, 120);
+  assert.equal(draws, steps, 'frames with no step are not drawn again');
 });
 
 test('loop: a 5 s stall runs at most maxSteps steps', () => {
@@ -136,4 +146,18 @@ test('pickActive: picks the top (last) card at or above threshold', () => {
   assert.equal(pickActive([1, 1, 1]), 2);
   assert.equal(pickActive([1, 0.2, 0]), 0);
   assert.equal(pickActive([0.3, 0.3], 0.3), 1);
+});
+
+test('colour: hexToRgb reads bytes; colourRamp hits its stops, defaults alpha, clamps outside', () => {
+  assert.deepEqual(hexToRgb('#f7e6e8'), [247, 230, 232]);
+  assert.deepEqual(hexToRgb('#000000'), [0, 0, 0]);
+  const lut = colourRamp([[0, '#0a141e', 0], [0.5, '#646464', 128], [1, '#c8d2dc']]);
+  assert.equal(lut.length, 1024);
+  assert.deepEqual([...lut.slice(0, 4)], [10, 20, 30, 0]);
+  assert.deepEqual([...lut.slice(1020)], [200, 210, 220, 255]);
+  for (let i = 1; i < 256; i++) assert.ok(lut[i * 4 + 3] >= lut[i * 4 - 1]);
+  const flat = colourRamp([[0, '#102030'], [1, '#102030']], () => 5);
+  assert.deepEqual([...flat.slice(1020)], [16, 32, 48, 255]);
+  const same = colourRamp([[0.5, '#000000'], [0.5, '#ffffff']]);
+  assert.ok(same.every(Number.isFinite));
 });

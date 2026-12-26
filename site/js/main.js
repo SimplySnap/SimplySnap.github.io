@@ -81,10 +81,21 @@ function setupCards() {
     cards.forEach((card, i) => card.setActive(i === active));
   }
 
-  const io = new IntersectionObserver((entries) => {
+  function seen(entries) {
+    /**
+     * Records new visibility numbers from the IntersectionObserver.
+     *
+     * @param {IntersectionObserverEntry[]} entries The canvases whose visibility changed.
+     * @returns {void}
+     *
+     * Structure:
+     * Stores each canvas's visible fraction, then lets refresh pick the active card.
+     */
     for (const e of entries) ratios[canvases.indexOf(e.target)] = e.intersectionRatio;
     refresh();
-  }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+  }
+
+  const io = new IntersectionObserver(seen, { threshold: [0, 0.25, 0.5, 0.75, 1] });
   canvases.forEach((c) => io.observe(c));
   document.addEventListener('visibilitychange', refresh);
 }
