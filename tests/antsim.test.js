@@ -441,3 +441,24 @@ test('rescale keeps ants inside a new grid shape and the sim keeps running', () 
   run(s, 100);
   assertSane(s);
 });
+
+test('after the anteater leaves, the fixed food is recast; the cursor food stays', () => {
+  const s = createSim({ gw: 120, gh: 80, n: 600, seed: 8, params: { IDLE: 60, RAMP: 30, EATER_SPEED: 1 } });
+  setTarget(s, 30, 30);
+  const before = s.fx.slice(1).concat(s.fy.slice(1));
+  let ticks = 0;
+  while (!s.eater && ticks++ < 500) tick(s);
+  assert.ok(s.eater, 'anteater came');
+  while (s.eater && ticks++ < 5000) tick(s);
+  assert.equal(s.eater, null, 'anteater left');
+  const k = s.fx.length - 1;
+  assert.ok(k >= P.FOOD_MIN && k <= P.FOOD_MAX && s.fy.length === s.fx.length, `count ${k}`);
+  assert.notDeepEqual(s.fx.slice(1).concat(s.fy.slice(1)), before, 'new spots');
+  for (let j = 1; j <= k; j++) assert.ok(s.fx[j] >= 12 && s.fx[j] <= 108 && s.fy[j] >= 8 && s.fy[j] <= 72);
+  assert.ok(Math.hypot(s.fx[0] - 30, s.fy[0] - 30) < 1, 'cursor food untouched');
+  assert.ok(s.goal.every((g) => g === -1), 'goals forgotten');
+  assert.equal(s.gain, 0);
+  run(s, 600);
+  assertSane(s);
+  for (let i = 0; i < s.n; i++) assert.ok(s.goal[i] < s.fx.length, 'no goal points at a removed food');
+});

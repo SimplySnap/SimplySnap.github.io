@@ -442,9 +442,10 @@ export function tick(sim) {
    * @returns {object} The same simulation, for chaining.
    *
    * Structure:
-   * Counts idle time. While an anteater walks, it scatters ants and the scent stays off;
-   * when it leaves, the idle count restarts and (on desktop) it waits for new input.
-   * Otherwise the scent ramps up, and once the visitor has been idle long enough an
+   * Counts idle time. While an anteater walks, it scatters ants and the scent stays off.
+   * When it leaves, the fixed food is recast at new random spots (the cursor food stays),
+   * the leftover trail is cleared, every ant forgets its goal, the idle count restarts,
+   * and (on desktop) it waits for new input. Otherwise the scent ramps up, and once the visitor has been idle long enough an
    * anteater is spawned; it walks through the cursor food if placed, else a random
    * fixed one. Then the cursor food, ants and field are stepped.
    */
@@ -455,6 +456,11 @@ export function tick(sim) {
     sim.pose = pose;
     scatter(sim, pose.snoutX, pose.snoutY, p.EATER_R * Math.min(sim.gw, sim.gh));
     if (pose.done) {
+      sim.fx.length = 1;
+      sim.fy.length = 1;
+      placeFood(sim);
+      sim.T.fill(0);
+      sim.goal.fill(-1);
       sim.eater = null;
       sim.pose = null;
       sim.quiet = 0;
