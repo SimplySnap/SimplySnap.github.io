@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Titus Parker</title>
+  <meta name="description" content="Titus Parker's personal website.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/theme.js"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+  <!--===== hero: ant search animation (js/hero/) =====-->
+  <section id="hero" class="hero">
+    <canvas aria-label="Ants searching for food and building trails between the food sources" role="img"></canvas>
+    <p class="hero-hint">scroll &darr;</p>
+  </section>
+
+  <!--===== menu bar: sits under the hero, then sticks to the top =====-->
+  <nav class="nav">
+    <a class="nav-name" href="#">Titus Parker</a>
+    <div class="nav-links">
+      <a href="#about">About</a>
+      <a href="#projects">Projects</a>
+      <a href="CV/">CV</a>
+      <button class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!--===== about =====-->
+  <section id="about" class="about">
+    <img class="headshot"
+         src="img/headshot-320.webp"
+         srcset="img/headshot-320.webp 320w, img/headshot-640.webp 640w"
+         sizes="(max-width: 720px) 160px, 240px"
+         width="320" height="304" alt="Titus Parker">
+    <div class="about-text">
+      <h1>Titus Parker</h1>
+      <p class="degrees">MS Computational &amp; Mathematical Engineering Candidate @ Stanford; BS Mathematics @ Stanford</p>
+
+      <p>My interests broadly encompass bio-computation and statistical physics. More specifically, I like optimization (reinforcement learning, distributed learning, stochastic control) and earth systems science (mathematical ecology and computational earth systems science) &amp; in particular their <em>overlap</em>.</p>
+
+      <p>I am a current MS candidate in Computational &amp; Mathematical Engineering at Stanford and a member of the Tuljapurkar population demography lab at Stanford. I also hold a BS in mathematics from Stanford. I have startup and research experience across aerospace software engineering, gpu-native optimization, mathematical finance, physics modelling and machine learning.</p>
+
+      <p class="links">
+        <a href="https://github.com/SimplySnap"><img src="img/github.png" alt="" width="20" height="20">GitHub</a>
+        <a href="https://www.linkedin.com/in/titus-parker-b679581b2"><img src="img/linkedin.png" alt="" width="20" height="20">LinkedIn</a>
+        <span>titus000 'at' stanford.edu</span>
+      </p>
+    </div>
+  </section>
+
+  <!--===== projects: stacked sticky cards, newest first =====
+       each card: <canvas data-anim="name"> runs js/projects/name.js-->
+  <section id="projects" class="projects">
+
+    <article class="project">
+      <canvas data-anim="fire" role="img" aria-label="A wildfire spreading while fire units are dispatched to contain it"></canvas>
+      <div class="project-text">
+        <h2>Fire Agency Resource Allocation</h2>
+        <p class="date">October 2026 - Present</p>
+        <p>Working on a team of three on wildfire detection, and unit allocation. Working with CalFire, we won a $50k prize for the inaugural Stanford FireWerx Hackathon and support for startup commercialization. We also sped up the creation of an initial action plan, from the order of hours to seconds, potentially critically accelerating wildfire reduction in those first few critical moments of fire spread.</p>
+      </div>
+    </article>
+
+    <article class="project">
+      <canvas data-anim="xy" role="img" aria-label="Coloured oscillators on a graph slowly synchronising"></canvas>
+      <div class="project-text">
+        <h2>XY Synchrony on Graphs</h2>
+        <p class="date">November 2026 - Present</p>
+        <p>Deriving and simulating how certain spatially-structured ecosystems can be modelled as the graph XY model from statistical physics. I extend <a href="https://arxiv.org/abs/2511.13501">Golmohammadi et al. [2025]</a> to show that spectral graph parameters affect ecosystem synchronization and robustness. Currently working on turning this into a paper for journal submission.</p>
+      </div>
+    </article>
+
+    <article class="project">
+      <canvas data-anim="pso" role="img" aria-label="Four particle swarms searching a cost landscape and sharing their best points"></canvas>
+      <div class="project-text">
+        <h2>Parallel Particle Swarm Optimization</h2>
+        <p class="date">April&ndash;June 2026</p>
+        <p>Particle Swarm Optimization (PSO) is a metaheuristic based optimization method that excels at solving non-convex and non-differentiable optimization problems. I worked in a team of three designing a highly performant CUDA implementation of PSO for GPUs.</p>
+        <p>We also used MPI to coordinate multi-swarm optimization across clusters, investigating throughput and solution quality with different multi-swarm communication topology.</p>
+      </div>
+    </article>
+
+    <article class="project">
+      <canvas data-anim="rps" role="img" aria-label="Three species forming rotating spirals in a rock-paper-scissors game"></canvas>
+      <div class="project-text">
+        <h2>Entropy in Environmental Spatial Cyclic Games</h2>
+        <p class="date">September&ndash;December 2025</p>
+        <p>I led the programming side of a team of three investigating nonlinearity and entropy in environmental spatial cyclic games. These are phenomena found in nature, where species interactions across space leads to cyclic interactions between species where group dynamics balance, reaching stationarity with some repeating frequency. We investigated long term dynamics under changing parameters in a three species game akin to Rock Paper Scissors.</p>
+        <p>As part of this team, I coined a new type of system entropy that quantifies the complexity of inter-species spatial boundaries. I then wrote parallelized implementations of the game and investigated how different parameters lead to different entropic behaviour. This project combined parallel algorithm design with PDEs and mathematical biology. Very fun.</p>
+      </div>
+    </article>
+
+    <article class="project">
+      <canvas data-anim="gnca" role="img" aria-label="A graph whose node states follow a rule that a model gradually learns"></canvas>
+      <div class="project-text">
+        <h2>Graph Neural Cellular Automata</h2>
+        <p class="date">October&ndash;December 2025</p>
+        <p>I worked in a team of two designing graph machine learning models that learnt cellular automata dynamics on graphs.</p>
+      </div>
+    </article>
+
+    <article class="project">
+      <canvas data-anim="pdlp" role="img" aria-label="A primal-dual method spiralling into the optimal corner of a linear program"></canvas>
+      <div class="project-text">
+        <h2>Primal Dual Linear Programming on AMD GPUs in PyTorch</h2>
+        <p class="date">June&ndash;September 2025</p>
+        <p>I was part of a four person team working with AMD and IPAM (Institute for Pure and Applied Mathematics) aiming to implement a convex optimization algorithm using PyTorch to solve linear programs. The algorithm is called the 'Primal Dual Hybrid Gradient Method', and is easily accelerated by GPUs with parallelization. The project sought to see if this could be done using PyTorch, instead of more complicated kernel optimization and C code, enabling developers to easier 'see' what's going on compared to other implementations.</p>
+        <p>This project culminated in the release of an open source python package: simply run <i>pip install torchPDLP</i>, which will be updated periodically. Our repository can be found <a href="https://github.com/SimplySnap/torchPDLP">here</a>. For bugs, please report them on github and we will update the package periodically. A final report containing our results can be found <a href="https://arxiv.org/abs/2508.16806v1">here</a>. Our implementation yielded orders of magnitude of speedup on large LP instances when compared to CPU methods.</p>
+        <p>Finally, I developed a fully novel parallel algorithm to find a better starting point for general convex optimization problems. This is called 'fishnet casting' and is inspired by genetic algorithm literature: crossover, mutation and selection. This has yielded mixed results, though seems to scale better with size of problems. After a month of fine tuning, I have put this idea on pause, simply because fishnet was based on an assumption that the Primal Dual Hybrid Gradient algorithm is very start-point sensitive in runtime, which, through testing, I have validated it is not. Though this enhancement (a more basic form), is found in the master branch &amp; python package, a more robust implementation is found <a href="https://github.com/SimplySnap/torchPDLP/tree/ellipsoid-scattering">here</a>.</p>
+      </div>
+    </article>
+
+    <article class="project">
+      <canvas data-anim="garden" role="img" aria-label="A native garden through the seasons, visited by monarchs and a hummingbird"></canvas>
+      <div class="project-text">
+        <h2>Native Plant Restoration</h2>
+        <p class="date">September 2024&ndash;Present</p>
+        <p>Independent work improving local plant biodiversity, managing invasive species like Chinese Sumac, ensuring year-round pollinator food sources, and spreading milkweed for endangered Monarch butterflies. A deeply rewarding hobby to make a change from mathematics.</p>
+        <p><a href="media/hbird_vid.mp4">Watch a hummingbird visit the garden</a> (video, 23 MB).</p>
+      </div>
+    </article>
+
+    <article class="project">
+      <canvas data-anim="attractor" role="img" aria-label="A strange attractor slowly changing shape"></canvas>
+      <div class="project-text">
+        <h2>Strange Attractor Art</h2>
+        <p class="date">2023</p>
+        <p>Generating strange attractors in python.</p>
+      </div>
+    </article>
+
+  </section>
+
+  <!--===== footer =====-->
+  <footer class="footer">
+    <p>&copy; 2026 Titus Parker &middot; <a href="CV/">CV</a> &middot; <a href="https://github.com/SimplySnap">GitHub</a></p>
+  </footer>
+
+</body>
+</html>

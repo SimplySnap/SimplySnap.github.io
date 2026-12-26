@@ -1,0 +1,241 @@
+/*===== colours and sizes (edit here) =====*/
+:root {
+  --bg: #f7e6e8;
+  --ink: #3b2a33;
+  --muted: #7a6470;
+  --accent: #c2185b;
+  --line: #e3c9ce;
+  --shadow: rgb(59 42 51 / 0.08);
+  --nav-h: 52px;
+  --gutter: max(16px, 4vw);
+}
+
+/*dark mode, switched by js/theme.js; --bg matches what the canvas filter below turns the light background into*/
+:root[data-theme="dark"] {
+  --bg: #221113;
+  --ink: #f0dfe3;
+  --muted: #b59ca7;
+  --accent: #ff8fc0;
+  --line: #4a2f37;
+  --shadow: rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+/*the animations draw in light colours; inverting them (and turning the hue back) gives a matching dark version*/
+[data-theme="dark"] canvas { filter: invert(1) hue-rotate(180deg); }
+
+/*===== base =====*/
+* { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: var(--nav-h);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+  line-height: 1.6;
+  overflow-x: clip; /*not hidden: hidden would break the sticky cards*/
+}
+
+a { color: var(--accent); }
+h1, h2 { line-height: 1.2; margin: 0 0 0.4em; }
+
+/*===== menu bar: sticky, so it waits under the hero and then holds at the top =====*/
+.nav {
+  position: sticky;
+  top: 0;
+  height: var(--nav-h);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 var(--gutter);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.nav a { color: var(--ink); text-decoration: none; }
+.nav a:hover { color: var(--accent); }
+.nav-name { font-weight: 600; white-space: nowrap; }
+.nav-links { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2rem); }
+
+.theme-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  line-height: 0;
+  cursor: pointer;
+}
+
+.theme-toggle:hover { color: var(--accent); }
+
+/*===== hero =====*/
+.hero {
+  position: relative;
+  height: calc(100vh - var(--nav-h));
+  height: calc(100svh - var(--nav-h)); /*leaves room for the menu bar on the first screen*/
+}
+
+.hero canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  will-change: opacity;
+}
+
+.hero-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+/*===== about =====*/
+.about {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 4rem var(--gutter);
+}
+
+.headshot {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.degrees { color: var(--muted); }
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+}
+
+.links img { vertical-align: middle; margin-right: 0.35rem; }
+
+/*===== projects: stacked sticky cards =====*/
+.project {
+  position: sticky;
+  top: var(--nav-h);
+  height: calc(100vh - var(--nav-h));
+  height: calc(100svh - var(--nav-h));
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 2.5rem;
+  align-items: center;
+  padding: 2rem var(--gutter);
+  background: var(--bg); /*opaque, so the next card covers this one*/
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 24px var(--shadow);
+}
+
+/*every second card flips: text on the left, canvas on the right*/
+.project:nth-of-type(even) { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+.project:nth-of-type(even) canvas { order: 2; }
+.project:nth-of-type(even) .project-text { text-align: left; }
+
+.project canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 100%;
+}
+
+.project-text {
+  max-height: 100%;
+  overflow-y: auto; /*long descriptions scroll inside the card*/
+  text-align: right;
+}
+
+/*a long description fades out at the bottom until it is scrolled to the end; text that fits has no scroll timeline, so no fade*/
+@supports (animation-timeline: scroll()) {
+  .project-text {
+    animation: more-below linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+@keyframes more-below {
+  0%, 96% { mask-image: linear-gradient(#000 calc(100% - 4rem), transparent); }
+  100% { mask-image: none; }
+}
+
+.date {
+  margin-top: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/*===== footer =====*/
+.footer {
+  padding: 2rem var(--gutter);
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/*===== cv page =====*/
+.cv {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 2rem var(--gutter);
+}
+
+.cv h2 { margin-top: 1.6em; }
+.cv ul { margin-top: 0.2em; }
+
+/*===== phones and short screens: no stacking, canvas above text =====*/
+@media (max-width: 720px), (max-height: 520px) {
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 1.5rem;
+    padding-top: 3rem;
+  }
+
+  .headshot { width: 160px; }
+
+  .project {
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: calc(100svh - var(--nav-h));
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    align-content: center;
+  }
+
+  .project:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); }
+  .project:nth-of-type(even) canvas { order: 0; }
+
+  .project canvas { max-height: 38svh; }
+
+  .project-text {
+    max-height: none;
+    overflow: visible;
+    text-align: left;
+    animation: none;
+  }
+}
